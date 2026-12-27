@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import array
 import gc
 import io
 import os
@@ -54,15 +55,95 @@ def _get_voice(voice_id: str) -> PiperVoice:
     return voice
 
 
-def synthesize_sync(text: str, voice_id: str, rate: float) -> bytes:
-    length_scale = 1.0 / rate
-    syn_config = SynthesisConfig(length_scale=length_scale)
+STYLE_PRESETS = {
+    "friendly": {"length": 1.04, "noise": 0.95, "noise_w": 1.06, "warmth": 0.18},
+    "informal": {"length": 0.96, "noise": 1.04, "noise_w": 1.08, "warmth": 0.04},
+    "formal": {"length": 1.07, "noise": 0.86, "noise_w": 0.88, "warmth": 0.08},
+}
+
+
+def _clamp_step(value: object) -> int:
+    try:
+        n = int(round(float(value)))
+    except (TypeError, ValueError):
+        return 0
+    return max(-2, min(2, n))
+
+
+def _clamp(value: float, lo: float, hi: float) -> float:
+    return max(lo, min(hi, value))
+
+
+def shape_params(style: str, softness: int, emphasis: int, energy: int, rate: float) -> dict:
+    preset = STYLE_PRESETS.get(style, STYLE_PRESETS["friendly"])
+    length = (1.0 / rate) * preset["length"] * (1.0 - 0.045 * energy) * (1.0 + 0.02 * softness)
+    noise = 0.667 * preset["noise"] * (1.0 - 0.07 * softness)
+    noise_w = 0.8 * preset["noise_w"] * (1.0 + 0.09 * emphasis)
+    warmth = preset["warmth"] + 0.16 * softness
+    volume = 1.0 + 0.05 * energy
+    return {
+        "length_scale": _clamp(length, 0.62, 1.7),
+        "noise_scale": _clamp(noise, 0.28, 0.95),
+        "noise_w_scale": _clamp(noise_w, 0.35, 1.15),
+        "warmth": _clamp(warmth, 0.0, 0.7),
+        "volume": _clamp(volume, 0.82, 1.16),
+    }
+
+
+def _warm_pcm(wav_bytes: bytes, warmth: float, volume: float) -> bytes:
+    """Gentle one-pole low-pass for softness, plus a small energy gain."""
+    if warmth <= 0.02 and abs(volume - 1.0) < 0.01:
+        return wav_bytes
+    with wave.open(io.BytesIO(wav_bytes), "rb") as src:
+        channels = src.getnchannels()
+        width = src.getsampwidth()
+        rate = src.getframerate()
+        frames = src.readframes(src.getnframes())
+    if width != 2 or channels != 1:
+        return wav_bytes
+    samples = array.array("h")
+    samples.frombytes(frames)
+    if warmth > 0.02:
+        alpha = _clamp(1.0 - warmth * 0.55, 0.42, 0.98)
+        prev = float(samples[0]) if samples else 0.0
+        for i, sample in enumerate(samples):
+            prev = prev + alpha * (float(sample) - prev)
+            samples[i] = int(max(-32768, min(32767, round(prev))))
+    if abs(volume - 1.0) >= 0.01:
+        for i, sample in enumerate(samples):
+            samples[i] = int(max(-32768, min(32767, round(sample * volume))))
+    out = io.BytesIO()
+    with wave.open(out, "wb") as dst:
+        dst.setnchannels(1)
+        dst.setsampwidth(2)
+        dst.setframerate(rate)
+        dst.writeframes(samples.tobytes())
+    return out.getvalue()
+
+
+def synthesize_sync(
+    text: str,
+    voice_id: str,
+    rate: float,
+    style: str = "friendly",
+    softness: int = 0,
+    emphasis: int = 0,
+    energy: int = 0,
+) -> bytes:
+    shaped = shape_params(style, softness, emphasis, energy, rate)
+    syn_config = SynthesisConfig(
+        length_scale=shaped["length_scale"],
+        noise_scale=shaped["noise_scale"],
+        noise_w_scale=shaped["noise_w_scale"],
+        normalize_audio=True,
+    )
     with _lock:
         voice = _get_voice(voice_id)
         buf = io.BytesIO()
         with wave.open(buf, "wb") as wf:
             voice.synthesize_wav(text, wf, syn_config=syn_config)
-        return buf.getvalue()
+        wav_bytes = buf.getvalue()
+    return _warm_pcm(wav_bytes, shaped["warmth"], shaped["volume"])
 
 
 async def health(_request: Request) -> JSONResponse:
@@ -117,8 +198,17 @@ async def tts_endpoint(request: Request) -> Response:
     lang = "en" if voice_id.startswith("en_") else "is"
     spoken = normalize_for_speech(text, lang)
 
+    style = str(payload.get("style") or "friendly").strip().lower()
+    if style not in STYLE_PRESETS:
+        style = "friendly"
+    softness = _clamp_step(payload.get("softness", 0))
+    emphasis = _clamp_step(payload.get("emphasis", 0))
+    energy = _clamp_step(payload.get("energy", 0))
+
     try:
-        wav_bytes = await anyio.to_thread.run_sync(synthesize_sync, spoken, voice_id, rate)
+        wav_bytes = await anyio.to_thread.run_sync(
+            synthesize_sync, spoken, voice_id, rate, style, softness, emphasis, energy
+        )
     except Exception as exc:
         return JSONResponse({"error": f"Synthesis failed: {exc}"}, status_code=500)
 
@@ -148,7 +238,7 @@ app.add_middleware(
         "https://rekstrarlausnir.is",
         "https://www.rekstrarlausnir.is",
     ],
-    allow_origin_regex=r"^http://(localhost|127.0.0.1)(:d+)?$",
+    allow_origin_regex=r"^http://(localhost|127\.0\.0\.1)(:\d+)?$",
     allow_methods=["GET", "POST", "OPTIONS"],
     allow_headers=["Content-Type"],
     max_age=86400,
