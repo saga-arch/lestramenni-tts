@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: lestramenni-tts
+    runtime: docker
+    plan: free
+    region: frankfurt
+    healthCheckPath: /health
+    envVars:
+      - key: OMP_NUM_THREADS
+        value: "2"
+      - key: MALLOC_ARENA_MAX
+        value: "2"
