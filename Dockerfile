@@ -11,7 +11,7 @@ WORKDIR /app
 COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY voices.py download_models.py server.py ./
+COPY voices.py download_models.py server.py normalize.py ./
 RUN python download_models.py
 
 EXPOSE 8080

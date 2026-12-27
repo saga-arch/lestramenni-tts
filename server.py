@@ -19,6 +19,7 @@ from starlette.responses import JSONResponse, Response
 from starlette.routing import Route
 
 from download_models import fetch_file, MIN_JSON_BYTES, MIN_ONNX_BYTES
+from normalize import normalize_for_speech
 from voices import VOICES, VOICES_BY_ID, download_urls, model_paths, resolve_voice_id
 
 MAX_TEXT_LEN = 2000
@@ -113,8 +114,11 @@ async def tts_endpoint(request: Request) -> Response:
         rate = 1.0
     rate = max(0.65, min(1.5, rate))
 
+    lang = "en" if voice_id.startswith("en_") else "is"
+    spoken = normalize_for_speech(text, lang)
+
     try:
-        wav_bytes = await anyio.to_thread.run_sync(synthesize_sync, text, voice_id, rate)
+        wav_bytes = await anyio.to_thread.run_sync(synthesize_sync, spoken, voice_id, rate)
     except Exception as exc:
         return JSONResponse({"error": f"Synthesis failed: {exc}"}, status_code=500)
 
