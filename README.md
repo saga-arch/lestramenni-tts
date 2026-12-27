@@ -7,10 +7,10 @@ Zero external API keys and zero Microsoft/Azure dependencies.
 
 | ID | Name | Language | Source Model |
 |---|---|---|---|
-| `is_IS-salka-medium` | Salka | Icelandic | `rhasspy/piper-voices` |
-| `is_IS-steinn-medium` | Steinn | Icelandic | `rhasspy/piper-voices` |
-| `en_US-amy-medium` | Mia | English | `rhasspy/piper-voices` |
-| `en_US-ryan-medium` | Milo | English | `rhasspy/piper-voices` |
+| `is_IS-salka-medium` | Hún | Icelandic | `rhasspy/piper-voices` |
+| `is_IS-steinn-medium` | Hann | Icelandic | `rhasspy/piper-voices` |
+| `en_US-amy-medium` | Her | English | `rhasspy/piper-voices` |
+| `en_US-ryan-medium` | Him | English | `rhasspy/piper-voices` |
 
 ## Endpoints
 

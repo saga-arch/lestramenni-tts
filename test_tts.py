@@ -32,6 +32,7 @@ def main() -> None:
     assert r.status_code == 200, r.text
     v = r.json()
     assert len(v["voices"]) == 4 and all(x["ready"] for x in v["voices"]), v
+    assert [x["name"] for x in v["voices"]] == ["Hún", "Hann", "Her", "Him"], v
     print("VOICES OK:", [(x["id"], x["name"], x["lang"]) for x in v["voices"]])
 
     # Check CORS header for rekstrarlausnir.is

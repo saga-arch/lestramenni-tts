@@ -20,28 +20,28 @@ class VoiceSpec(TypedDict):
 VOICES: List[VoiceSpec] = [
     {
         "id": "is_IS-salka-medium",
-        "name": "Salka",
+        "name": "Hún",
         "lang": "is",
         "gender": "female",
         "hf_path": "is/is_IS/salka/medium/is_IS-salka-medium.onnx",
     },
     {
         "id": "is_IS-steinn-medium",
-        "name": "Steinn",
+        "name": "Hann",
         "lang": "is",
         "gender": "male",
         "hf_path": "is/is_IS/steinn/medium/is_IS-steinn-medium.onnx",
     },
     {
         "id": "en_US-amy-medium",
-        "name": "Mia",
+        "name": "Her",
         "lang": "en",
         "gender": "female",
         "hf_path": "en/en_US/amy/medium/en_US-amy-medium.onnx",
     },
     {
         "id": "en_US-ryan-medium",
-        "name": "Milo",
+        "name": "Him",
         "lang": "en",
         "gender": "male",
         "hf_path": "en/en_US/ryan/medium/en_US-ryan-medium.onnx",
