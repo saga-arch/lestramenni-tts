@@ -43,25 +43,25 @@ def main() -> None:
     check("weekday 6 oblique", got, lambda s: "sjötta febrúar" in s and "sexst" not in s, "sjötta febrúar")
 
     got = is_("Við bíðum í 12 mínútur")
-    check("cardinal minutes", got, lambda s: "12" in s and "tólft" not in s, "keeps 12")
+    check("cardinal minutes", got, lambda s: "tólf mínútur" in s and "tólfta" not in s, "tólf mínútur")
 
     got = is_("12 krónur")
-    check("cardinal kronur", got, lambda s: "12" in s and "tólft" not in s, "keeps 12")
+    check("cardinal kronur", got, lambda s: "tólf krónur" in s and "tólfta" not in s, "tólf krónur")
 
     got = is_("12 manns")
-    check("cardinal people", got, lambda s: "12" in s and "tólft" not in s, "keeps 12")
+    check("cardinal people", got, lambda s: "tólf manns" in s and "tólfta" not in s, "tólf manns")
 
     got = is_("Verðið er 19.990 kr.")
-    check("thousands and kr", got, lambda s: "19990 krónur" in s and "nítjánd" not in s, "19990 krónur")
+    check("thousands and kr", got, lambda s: "nítján þúsund, níu hundruð og níutíu krónur" in s and "nítjánd" not in s, "nítján þúsund, níu hundruð og níutíu krónur")
 
     got = is_("kl. 13:00")
-    check("time on the hour", got, lambda s: s == "klukkan 13", "klukkan 13")
+    check("time on the hour", got, lambda s: s == "klukkan þrettán", "klukkan þrettán")
 
     got = is_("kl. 13.00")
-    check("time dotted", got, lambda s: s == "klukkan 13", "klukkan 13")
+    check("time dotted", got, lambda s: s == "klukkan þrettán", "klukkan þrettán")
 
     got = is_("kl. 13:30")
-    check("time half hour", got, lambda s: "klukkan 13 30" in s, "klukkan 13 30")
+    check("time half hour", got, lambda s: "klukkan þrettán þrjátíu" in s, "klukkan þrettán þrjátíu")
 
     got = is_("t.d. m.a. o.fl. o.s.frv. þ.e.")
     check(
@@ -75,7 +75,7 @@ def main() -> None:
     check("general ordinals", got, lambda s: "fyrsta sæti" in s and "sjötta hæð" in s and "tólfta fundur" in s, "oblique ordinals")
 
     got = is_("Þetta er liður 12.")
-    check("sentence-final number", got, lambda s: s.endswith("12.") and "tólft" not in s, "keeps 12.")
+    check("sentence-final number", got, lambda s: s.endswith("tólf.") and "tólfta" not in s, "tólf.")
 
     got = is_("Fundurinn er 12. janúar")
     check("nominative after er", got, lambda s: "tólfti janúar" in s, "tólfti janúar")
@@ -88,6 +88,25 @@ def main() -> None:
 
     got = is_("mánudaginn 22. apríl")
     check("compound oblique annan", got, lambda s: "tuttugasta og annan apríl" in s, "tuttugasta og annan")
+
+
+    got = is_("29.900 kr.")
+    check("29900 kronur", got, lambda s: "tuttugu og níu þúsund og níu hundruð krónur" in s, "tuttugu og níu þúsund og níu hundruð krónur")
+
+    got = is_("1.500 kr.")
+    check("1500 kronur", got, lambda s: "eitt þúsund og fimm hundruð krónur" in s, "eitt þúsund og fimm hundruð krónur")
+
+    got = is_("220.000")
+    check("220000", got, lambda s: s == "tvö hundruð og tuttugu þúsund", "tvö hundruð og tuttugu þúsund")
+
+    got = is_("Árið 2026")
+    check("2026", got, lambda s: "tvö þúsund tuttugu og sex" in s, "tvö þúsund tuttugu og sex")
+
+    got = is_("Kennitala 280293-xxxx")
+    check("kennitala untouched", got, lambda s: "280293-xxxx" in s, "280293-xxxx")
+
+    got = is_("Sími +354 555 1234")
+    check("phone untouched", got, lambda s: "+354 555 1234" in s, "+354 555 1234")
 
     got = en_("Tuesday, January 12")
     check("english month day", got, lambda s: s == "Tuesday, January twelfth", "Tuesday, January twelfth")

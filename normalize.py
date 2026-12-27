@@ -228,11 +228,131 @@ def _replace_general_ordinals(text: str) -> str:
     return _GENERAL_ORD.sub(repl, text)
 
 
+
+_ONES_M = ["núll", "einn", "tveir", "þrír", "fjórir", "fimm", "sex", "sjö", "átta", "níu"]
+_ONES_N = ["núll", "eitt", "tvö", "þrjú", "fjögur", "fimm", "sex", "sjö", "átta", "níu"]
+_ONES_F = ["núll", "ein", "tvær", "þrjár", "fjórar", "fimm", "sex", "sjö", "átta", "níu"]
+_TEENS = ["tíu", "ellefu", "tólf", "þrettán", "fjórtán", "fimmtán", "sextán", "sautján", "átján", "nítján"]
+_TENS = {
+    20: "tuttugu",
+    30: "þrjátíu",
+    40: "fjörutíu",
+    50: "fimmtíu",
+    60: "sextíu",
+    70: "sjötíu",
+    80: "áttatíu",
+    90: "níutíu",
+}
+
+
+def _under_100(n: int, gender: str = "m") -> str:
+    ones = {"m": _ONES_M, "n": _ONES_N, "f": _ONES_F}[gender]
+    if n < 10:
+        return ones[n]
+    if n < 20:
+        return _TEENS[n - 10]
+    tens = (n // 10) * 10
+    rest = n % 10
+    if rest == 0:
+        return _TENS[tens]
+    return f"{_TENS[tens]} og {ones[rest]}"
+
+
+def _under_1000(n: int, gender: str = "m") -> str:
+    hundreds = n // 100
+    rest = n % 100
+    if hundreds == 0:
+        return _under_100(rest, gender)
+    hundred_word = "hundrað" if hundreds == 1 else "hundruð"
+    head = f"{_ONES_N[hundreds]} {hundred_word}"
+    if rest == 0:
+        return head
+    return f"{head} og {_under_100(rest, gender)}"
+
+
+def icelandic_cardinal(n: int) -> str | None:
+    """Spoken Icelandic for a whole number from 0 up to 999,999,999."""
+    if n < 0 or n > 999_999_999:
+        return None
+    if n < 1000:
+        return _under_1000(n, "m")
+
+    millions = n // 1_000_000
+    thousands = (n % 1_000_000) // 1000
+    rest = n % 1000
+    parts: list[str] = []
+
+    if millions:
+        last_two = millions % 100
+        last = millions % 10
+        noun = "milljón" if last == 1 and last_two != 11 else "milljónir"
+        parts.append(f"{_under_1000(millions, 'f')} {noun}")
+
+    if thousands:
+        parts.append(f"{_under_1000(thousands, 'n')} þúsund")
+
+    if rest:
+        parts.append(_under_1000(rest, "m"))
+
+    if not parts:
+        return "núll"
+    if len(parts) == 1:
+        return parts[0]
+
+    # 19.990 -> nítján þúsund, níu hundruð og níutíu
+    # 29.900 -> tuttugu og níu þúsund og níu hundruð
+    # 1.500 -> eitt þúsund og fimm hundruð
+    # 2026 -> tvö þúsund tuttugu og sex
+    if rest and rest >= 100 and rest % 100 != 0:
+        return f"{', '.join(parts[:-1])}, {parts[-1]}"
+    if rest and rest >= 100:
+        return f"{' '.join(parts[:-1])} og {parts[-1]}"
+    if rest and rest < 10:
+        return f"{' '.join(parts[:-1])} og {parts[-1]}"
+    if rest:
+        return f"{' '.join(parts[:-1])} {parts[-1]}"
+    if len(parts) == 2 and millions and thousands:
+        return f"{parts[0]} og {parts[1]}"
+    return " ".join(parts)
+
+
+_PROTECT = re.compile(
+    r"(?:\+354[\d\s-]*)|(?:\b\d{6}-[\w]+\b)",
+    re.IGNORECASE,
+)
+
+_WHOLE_NUMBER = re.compile(
+    r"(?<![\d+\-])(?<!\d\.)\d{1,3}(?:\.\d{3})+(?!\d)|(?<![\d+\-.,])\d+(?![\d\-])(?!,\d)"
+)
+
+
+def _expand_icelandic_numbers(text: str) -> str:
+    held: list[str] = []
+
+    def hold(m: re.Match[str]) -> str:
+        held.append(m.group(0))
+        return f"HOLDTOKEN{chr(65 + len(held) - 1)}HOLD"
+
+    protected = _PROTECT.sub(hold, text)
+
+    def repl(m: re.Match[str]) -> str:
+        raw = m.group(0).replace(".", "")
+        if not raw.isdigit():
+            return m.group(0)
+        word = icelandic_cardinal(int(raw))
+        return word if word is not None else m.group(0)
+
+    expanded = _WHOLE_NUMBER.sub(repl, protected)
+    for i, original in enumerate(held):
+        expanded = expanded.replace(f"HOLDTOKEN{chr(65 + i)}HOLD", original)
+    return expanded
+
+
 def normalize_icelandic(text: str) -> str:
     text = _expand_icelandic_abbrev(text)
-    text = _strip_thousands(text)
     text = _replace_icelandic_dates(text)
     text = _replace_general_ordinals(text)
+    text = _expand_icelandic_numbers(text)
     return text
 
 
