@@ -51,6 +51,11 @@ VOICES: List[VoiceSpec] = [
 VOICES_BY_ID: Dict[str, VoiceSpec] = {v["id"]: v for v in VOICES}
 
 ALIASES: Dict[str, str] = {
+    "hun": "is_IS-salka-medium",
+    "hún": "is_IS-salka-medium",
+    "hann": "is_IS-steinn-medium",
+    "her": "en_US-amy-medium",
+    "him": "en_US-ryan-medium",
     "salka": "is_IS-salka-medium",
     "is-is-gudrunneural": "is_IS-salka-medium",
     "gudrun": "is_IS-salka-medium",
